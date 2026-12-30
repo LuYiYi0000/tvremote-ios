@@ -21,6 +21,9 @@ targets:
       path: Support/Info.plist
       properties:
         CFBundleDisplayName: 电视遥控器
+        UIDeviceFamily: [1]
+        LSRequiresIPhoneOS: true
+        MinimumOSVersion: "16.0"
         CFBundleShortVersionString: "0.2"
         CFBundleVersion: "2"
         UILaunchScreen: {}

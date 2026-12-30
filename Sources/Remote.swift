@@ -21,6 +21,7 @@ final class RemoteClient {
     private var channel: TLSChannel?
     private var connecting = false
     private var features = RemoteClient.myFeatures
+    private var suppressClose = false
     private var imeCounter = 0
     private var fieldCounter = 0
 
@@ -40,6 +41,7 @@ final class RemoteClient {
     func connect() {
         guard !connecting else { return }
         if let channel = channel {
+            suppressClose = true
             channel.close()
             self.channel = nil
         }
@@ -63,6 +65,10 @@ final class RemoteClient {
             guard let self = self else { return }
             self.connecting = false
             self.channel = nil
+            if self.suppressClose {
+                self.suppressClose = false
+                return
+            }
             self.onStatus?(.failed(reason))
         }
         self.channel = channel
@@ -70,6 +76,8 @@ final class RemoteClient {
     }
 
     func disconnect() {
+        // 主动断开不再上报 failed，避免上层把它当成掉线去自动重连
+        suppressClose = true
         channel?.close()
         channel = nil
         connecting = false
