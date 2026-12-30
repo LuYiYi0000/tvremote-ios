@@ -69,7 +69,7 @@ final class TVStore: ObservableObject {
     func loadIdentity() -> SecIdentity? {
         if let identity = identity { return identity }
         identity = ClientCertificate.loadIdentity()
-        if identity == nil { log("读取 client.p12 失败") }
+        if identity == nil { log("读取 client.p12 失败：\(ClientCertificate.lastError)") }
         return identity
     }
 
