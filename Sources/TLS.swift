@@ -8,10 +8,12 @@ import CryptoKit
 enum ClientCertificate {
     static let resourceName = "client"
     static let password = "doubao123"
+    static var lastError = ""
 
     static func loadIdentity() -> SecIdentity? {
         guard let url = Bundle.main.url(forResource: resourceName, withExtension: "p12"),
               let data = try? Data(contentsOf: url) else {
+            lastError = "包里没找到 client.p12"
             return nil
         }
         var items: CFArray?
@@ -19,6 +21,7 @@ enum ClientCertificate {
         let status = SecPKCS12Import(data as CFData, options as CFDictionary, &items)
         guard status == errSecSuccess, let array = items as? [[String: Any]],
               let identity = array.first?[kSecImportItemIdentity as String] else {
+            lastError = "SecPKCS12Import 失败，OSStatus=\(status)"
             return nil
         }
         return (identity as! SecIdentity)
