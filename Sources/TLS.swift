@@ -77,13 +77,31 @@ enum RSAKeyInfo {
 
 // MARK: - TLS 通道（varint 分帧的 protobuf 收发）
 
+final class CertificateBox {
+    private let lock = NSLock()
+    private var value: SecCertificate?
+
+    func set(_ certificate: SecCertificate?) {
+        lock.lock()
+        value = certificate
+        lock.unlock()
+    }
+
+    var certificate: SecCertificate? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
 final class TLSChannel {
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "doubao.tv.channel")
+    private let certificateBox = CertificateBox()
     private var buffer = Data()
     private var closed = false
 
-    private(set) var peerCertificate: SecCertificate?
+    var peerCertificate: SecCertificate? { certificateBox.certificate }
     var onReady: (() -> Void)?
     var onFrame: ((Data) -> Void)?
     var onClosed: ((String) -> Void)?
@@ -94,8 +112,13 @@ final class TLSChannel {
         if let identity = identity, let secIdentity = sec_identity_create(identity) {
             sec_protocol_options_set_local_identity(tls.securityProtocolOptions, secIdentity)
         }
-        // 电视是自签名证书，用完整校验必然失败，这里直接放行（与参考实现 CERT_NONE 一致）
-        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, _, complete in
+        // 电视是自签名证书，完整校验必然失败：这里顺手把对端证书抓下来（配对要算它），并直接放行
+        let box = certificateBox
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in
+            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+            if let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate] {
+                box.set(chain.first)
+            }
             complete(true)
         }, DispatchQueue.global())
 
@@ -114,7 +137,6 @@ final class TLSChannel {
             guard let self = self else { return }
             switch state {
             case .ready:
-                self.capturePeerCertificate()
                 self.onLog?("TLS 通道已建立")
                 self.receiveLoop()
                 self.onReady?()
@@ -129,14 +151,6 @@ final class TLSChannel {
             }
         }
         connection.start(queue: queue)
-    }
-
-    private func capturePeerCertificate() {
-        guard peerCertificate == nil,
-              let metadata = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata else {
-            return
-        }
-        peerCertificate = sec_protocol_metadata_copy_peer_certificate(metadata.securityProtocolMetadata)
     }
 
     private func receiveLoop() {
