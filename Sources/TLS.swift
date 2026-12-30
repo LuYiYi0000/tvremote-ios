@@ -7,7 +7,7 @@ import CryptoKit
 
 enum ClientCertificate {
     static let resourceName = "client"
-    static let password = "doubao123"
+    static let password = "atvremote"   // 复用 Android 端那张证书，电视已认
     static var lastError = ""
 
     static func loadIdentity() -> SecIdentity? {
@@ -115,6 +115,9 @@ final class TLSChannel {
         if let identity = identity, let secIdentity = sec_identity_create(identity) {
             sec_protocol_options_set_local_identity(tls.securityProtocolOptions, secIdentity)
         }
+        // Android 端强制 TLSv1.2，这里跟着限死，避免降到别的组合被电视拒绝
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        sec_protocol_options_set_max_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
         // 电视是自签名证书，完整校验必然失败：这里顺手把对端证书抓下来（配对要算它），并直接放行
         let box = certificateBox
         sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in
