@@ -36,9 +36,9 @@ enum AgentClient {
     static let port = 8765
 
     private static func makeURL(_ host: String, _ path: String) -> URL? {
-        var text = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
-        if !text.hasPrefix("/") { text = "/" + text }
-        return URL(string: "http://\(host):\(port)\(text)")
+        // path 里的 pkg 已经单独做过百分号编码，这里不能再整体编码（会把 ? 变成 %3F）
+        let suffix = path.hasPrefix("/") ? path : "/" + path
+        return URL(string: "http://\(host):\(port)\(suffix)")
     }
 
     private static func get(_ url: URL, timeout: TimeInterval) async -> Data? {
